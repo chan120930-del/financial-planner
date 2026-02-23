@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>世帯キャッシュフロー・シミュレーション</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Hiragino Sans','Noto Sans JP',sans-serif;background:#f0f4f8;color:#1a202c;min-height:100vh;font-size:14px}
+header{background:linear-gradient(135deg,#1a365d,#2b6cb0);color:#fff;padding:16px 20px;text-align:center}
+header h1{font-size:1.3rem}
+header p{font-size:0.78rem;opacity:0.8;margin-top:2px}
+.container{max-width:1400px;margin:14px auto;padding:0 10px;display:grid;grid-template-columns:420px 1fr;gap:14px}
+@media(max-width:900px){.container{grid-template-columns:1fr;padding:0 6px;gap:10px}}
+@media(max-width:600px){
+body{font-size:15px}
+header{padding:12px 14px}
+header h1{font-size:1.15rem}
+header p{font-size:0.72rem}
+.card{padding:12px 10px;margin-bottom:8px;border-radius:8px}
+.card h2{font-size:0.85rem}
+.fg label{font-size:0.76rem;margin-bottom:2px}
+.fg input,.fg select{padding:8px 10px;font-size:1rem;border-radius:6px}
+.hint{font-size:0.68rem}
+.st{font-size:0.78rem;margin:10px 0 5px}
+.r,.r3,.r4{flex-wrap:wrap}
+.r .fg,.r3 .fg{flex:1 1 45%;min-width:0}
+.r4 .fg{flex:1 1 45%;min-width:0}
+button.sim{padding:14px;font-size:1.05rem;border-radius:10px;position:sticky;bottom:0;margin:0 -6px;width:calc(100% + 12px);border-radius:0}
+.sg{grid-template-columns:repeat(3,1fr);gap:4px}
+.si{padding:6px 4px}
+.si .l{font-size:0.6rem}
+.si .v{font-size:0.85rem}
+.chart-wrap{height:220px}
+.stress-grid{grid-template-columns:repeat(2,1fr);gap:5px}
+.stress-item{padding:6px}
+.stress-item .rate{font-size:0.9rem}
+.leave-compare{grid-template-columns:1fr;gap:4px}
+.lc-item{padding:5px}
+table{font-size:0.62rem}
+th,td{padding:3px 3px}
+.filter-row{gap:3px}
+.filter-btn{padding:5px 10px;font-size:0.72rem}
+.alert{padding:8px 10px;font-size:0.78rem}
+.adv-item{padding:8px 10px}
+.adv-title{font-size:0.78rem;flex-wrap:wrap}
+.adv-body{font-size:0.72rem}
+.subsidy-card{padding:6px 8px}
+.sub-t{font-size:0.76rem}
+details summary{font-size:0.76rem;padding:4px 0}
+#evModal>div{width:95%;max-width:none;padding:14px}
+}
+.card{background:#fff;border-radius:10px;padding:14px;box-shadow:0 1px 5px rgba(0,0,0,0.06);margin-bottom:10px}
+.card h2{font-size:0.88rem;margin-bottom:6px;padding-bottom:3px;border-bottom:2px solid #e2e8f0;color:#2b6cb0;display:flex;align-items:center;gap:6px}
+.badge{font-size:0.58rem;background:#ebf8ff;color:#2b6cb0;padding:2px 6px;border-radius:8px}
+.badge-r{font-size:0.58rem;background:#fff5f5;color:#c53030;padding:2px 6px;border-radius:8px}
+.badge-g{font-size:0.58rem;background:#f0fff4;color:#276749;padding:2px 6px;border-radius:8px}
+.fg{margin-bottom:6px}
+.fg label{display:block;font-size:0.72rem;font-weight:600;margin-bottom:1px;color:#4a5568}
+.hint{font-size:0.64rem;color:#a0aec0;line-height:1.3}
+.fg input,.fg select{width:100%;padding:5px 7px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.85rem}
+.fg input:focus,.fg select:focus{outline:none;border-color:#4c51bf;box-shadow:0 0 0 2px rgba(76,81,191,0.1)}
+.r{display:flex;gap:6px}.r .fg{flex:1}
+.r3{display:flex;gap:5px}.r3 .fg{flex:1}
+.r4{display:flex;gap:4px}.r4 .fg{flex:1}
+.st{font-size:0.76rem;font-weight:700;color:#4a5568;margin:8px 0 4px;padding:2px 6px;background:#f7fafc;border-radius:4px}
+details{margin-bottom:4px}
+details summary{cursor:pointer;font-size:0.78rem;font-weight:600;color:#4a5568;padding:2px 0}
+details summary:hover{color:#2b6cb0}
+button.sim{width:100%;padding:10px;background:linear-gradient(135deg,#2b6cb0,#4c51bf);color:#fff;border:none;border-radius:7px;font-size:0.95rem;font-weight:600;cursor:pointer;position:sticky;bottom:8px;z-index:10}
+button.sim:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(76,81,191,0.3)}
+.results{display:flex;flex-direction:column;gap:10px}
+.chart-wrap{position:relative;height:280px}
+.alert{padding:10px 14px;border-radius:7px;margin-bottom:8px;font-size:0.82rem;line-height:1.5}
+.alert-d{background:#fff5f5;border:1px solid #feb2b2;color:#c53030}
+.alert-w{background:#fffff0;border:1px solid #fefcbf;color:#975a16}
+.alert-o{background:#f0fff4;border:1px solid #c6f6d5;color:#276749}
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px}
+.si{background:#f7fafc;border-radius:6px;padding:7px;text-align:center}
+.si .l{font-size:0.62rem;color:#718096;margin-bottom:1px}
+.si .v{font-size:0.95rem;font-weight:700;color:#2b6cb0}
+.si .v.neg{color:#e53e3e}.si .v.pos{color:#38a169}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:0.68rem}
+th,td{padding:3px 5px;text-align:right;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+th{background:#f7fafc;color:#4a5568;font-weight:600;position:sticky;top:0;z-index:1}
+td:first-child,th:first-child{text-align:center}
+tr:hover td{background:#f0f4ff}
+tr.neg td{background:#fff5f5}
+tr.evt td{background:#fffff0}
+tr.yr-border td{border-top:2px solid #cbd5e0}
+.stress-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:7px;margin-top:6px}
+.stress-item{border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center}
+.stress-item.current{border-color:#90cdf4;background:#f0f8ff}
+.stress-item.warn{border-color:#fefcbf;background:#fffff0}
+.stress-item.danger{border-color:#feb2b2;background:#fff5f5}
+.stress-item .rate{font-size:1rem;font-weight:700;color:#2b6cb0}
+.stress-item .pay{font-size:0.8rem;margin:2px 0}
+.stress-item .diff{font-size:0.7rem}
+.leave-box{border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px}
+.leave-box h3{font-size:0.82rem;color:#2b6cb0;margin-bottom:6px}
+.leave-compare{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px}
+.lc-item{text-align:center;padding:6px;border-radius:6px;background:#f7fafc}
+.lc-item.g{background:#f0fff4}.lc-item.r{background:#fff5f5}
+.lc-item .ll{font-size:0.62rem;color:#718096}
+.lc-item .vv{font-size:1rem;font-weight:700}
+.filter-row{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+.filter-btn{padding:3px 9px;border:1px solid #e2e8f0;border-radius:5px;background:#fff;cursor:pointer;font-size:0.7rem;color:#4a5568}
+.filter-btn.active{background:#2b6cb0;color:#fff;border-color:#2b6cb0}
+.subsidy-card{border:1px solid #e2e8f0;border-radius:7px;padding:7px 9px;margin-bottom:5px}
+.subsidy-card.elig{border-color:#9ae6b4;background:#f0fff4}
+.subsidy-card.maybe{border-color:#fefcbf;background:#fffff0}
+.sub-t{font-weight:600;font-size:0.8rem;display:flex;align-items:center;gap:5px}
+.sub-a{font-size:0.75rem;color:#2b6cb0;font-weight:600;margin:2px 0}
+.sub-c{font-size:0.65rem;color:#718096;line-height:1.3}
+.sub-c li{margin-left:12px}
+.sub-l{font-size:0.65rem;color:#4c51bf;text-decoration:none;margin-top:2px;display:inline-block}
+.status{font-size:0.58rem;padding:1px 5px;border-radius:6px}.status.ok{background:#c6f6d5;color:#276749}.status.mb{background:#fefcbf;color:#975a16}
+.comp-ym{font-size:0.64rem;color:#718096;background:#f7fafc;padding:2px 6px;border-radius:4px;display:inline-block;margin-top:2px}
+.adv-item{border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin-bottom:7px;position:relative}
+.adv-item.high{border-left:4px solid #e53e3e}.adv-item.med{border-left:4px solid #dd6b20}.adv-item.low{border-left:4px solid #38a169}
+.adv-title{font-size:0.82rem;font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:5px}
+.adv-body{font-size:0.74rem;color:#4a5568;line-height:1.5}
+.adv-effect{font-size:0.72rem;margin-top:4px;padding:4px 8px;border-radius:5px;background:#f7fafc;color:#2b6cb0;font-weight:600}
+.adv-tag{font-size:0.56rem;padding:1px 6px;border-radius:6px;font-weight:600}
+.adv-tag.h{background:#fff5f5;color:#c53030}.adv-tag.m{background:#fffff0;color:#975a16}.adv-tag.l{background:#f0fff4;color:#276749}
+.adv-bar{height:6px;border-radius:3px;background:#e2e8f0;margin-top:4px;overflow:hidden}
+.adv-bar-fill{height:100%;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+<h1>世帯キャッシュフロー（月次シミュレーション）</h1>
+<p>お小遣い制・共同口座ベース。住宅ローン金利上昇テスト・育休・NISA・介護まで網羅</p>
+</header>
+<div class="container">
+<div>
+
+<!-- 基本情報 -->
+<div class="card">
+<h2>基本情報</h2>
+<div class="r"><div class="fg"><label>現在の年月</label><div class="r"><div class="fg"><input type="number" id="startYear" value="2025" min="2020" max="2050"></div><div class="fg"><label>月</label><input type="number" id="startMonth" value="4" min="1" max="12"></div></div></div>
+<div class="fg"><label>シミュレーション（年）</label><input type="number" id="simYears" value="35" min="1" max="50"></div></div>
+<div class="st">本人</div>
+<div class="r3"><div class="fg"><label>現在の年齢</label><input type="number" id="age1" value="30"></div><div class="fg"><label>退職年齢</label><input type="number" id="retire1" value="65"></div><div class="fg"><label>年金見込（万/月）</label><input type="number" id="pension1" value="15" step="0.5"><div class="hint">ねんきん定期便参照</div></div></div>
+<div class="st">配偶者</div>
+<div class="r3"><div class="fg"><label>現在の年齢</label><input type="number" id="age2" value="28"></div><div class="fg"><label>退職年齢</label><input type="number" id="retire2" value="65"></div><div class="fg"><label>年金見込（万/月）</label><input type="number" id="pension2" value="12" step="0.5"></div></div>
+</div>
+
+<!-- 世帯収入 -->
+<div class="card">
+<h2>世帯収入・共同口座</h2>
+<div class="hint" style="margin-bottom:5px">毎月の手取りから共同口座に入金。残りがお小遣い。</div>
+<div class="st">本人</div>
+<div class="r"><div class="fg"><label>月の手取り（万円）</label><input type="number" id="net1" value="27" step="0.5" oninput="calcPocket()"></div><div class="fg"><label>共同口座に入金（万/月）</label><input type="number" id="contrib1" value="22" step="0.5" oninput="calcPocket()"></div></div>
+<div class="r"><div class="fg"><label>ボーナス手取り（万/年）</label><input type="number" id="bonus1" value="90" step="1"></div><div class="fg"><label>ボーナス→口座（%）</label><input type="number" id="bonusR1" value="80" step="5"></div></div>
+<div class="fg"><label>昇給額（万円/年）</label><input type="number" id="raise1" value="0.5" step="0.1"><div class="hint">毎年4月に手取りがこの額UP → 入金も同額増</div></div>
+<div id="pocket1" class="hint" style="color:#2b6cb0;font-weight:600"></div>
+<div class="st">配偶者</div>
+<div class="r"><div class="fg"><label>月の手取り（万円）</label><input type="number" id="net2" value="22" step="0.5" oninput="calcPocket()"></div><div class="fg"><label>共同口座に入金（万/月）</label><input type="number" id="contrib2" value="18" step="0.5" oninput="calcPocket()"></div></div>
+<div class="r"><div class="fg"><label>ボーナス手取り（万/年）</label><input type="number" id="bonus2" value="70" step="1"></div><div class="fg"><label>ボーナス→口座（%）</label><input type="number" id="bonusR2" value="80" step="5"></div></div>
+<div class="fg"><label>昇給額（万円/年）</label><input type="number" id="raise2" value="0.3" step="0.1"></div>
+<div id="pocket2" class="hint" style="color:#2b6cb0;font-weight:600"></div>
+<div class="fg"><label>現在の共同口座残高（万円）</label><input type="number" id="jointBal" value="200"></div>
+</div>
+
+<!-- 住宅ローン -->
+<div class="card">
+<h2>住宅ローン <span class="badge-r">金利変動リスク</span></h2>
+<div class="r"><div class="fg"><label>ローン残高（万円）</label><input type="number" id="hlBal" value="3500"></div><div class="fg"><label>金利（%）</label><input type="number" id="hlRate" value="0.975" step="0.025"></div></div>
+<div class="r"><div class="fg"><label>残り返済期間（年）</label><input type="number" id="hlTerm" value="33"></div><div class="fg"><label>金利タイプ</label><select id="hlType"><option value="variable">変動金利</option><option value="fixed">固定金利</option></select></div></div>
+<div class="fg"><label>管理費+修繕積立（万/月）</label><input type="number" id="hlMaint" value="2.5" step="0.5"></div>
+<div id="hlComp" class="comp-ym"></div>
+<details><summary>変動金利の上昇シナリオ</summary>
+<div class="hint" style="margin:3px 0">将来の金利上昇をシミュレーション。</div>
+<div class="r3"><div class="fg"><label>2年後（%）</label><input type="number" id="rate2y" value="1.5" step="0.1"></div><div class="fg"><label>5年後（%）</label><input type="number" id="rate5y" value="2.0" step="0.1"></div><div class="fg"><label>10年後〜（%）</label><input type="number" id="rate10y" value="2.5" step="0.1"></div></div>
+</details>
+</div>
+
+<!-- 固定資産税・都市計画税 -->
+<div class="card">
+<h2>固定資産税・都市計画税</h2>
+<div class="r"><div class="fg"><label>年額合計（万円）</label><input type="number" id="propTax" value="15" step="0.5"><div class="hint">通知書の合計額</div></div><div class="fg"><label>納期（年4回）</label><select id="propTaxSch"><option value="6,9,12,2">6,9,12,2月</option><option value="4,7,12,2">4,7,12,2月</option><option value="5,7,9,11">5,7,9,11月</option></select></div></div>
+</div>
+
+<!-- 住宅ローン控除 -->
+<div class="card">
+<h2>住宅ローン控除 <span class="badge-g">税還付</span></h2>
+<div class="r"><div class="fg"><label>控除残り年数</label><input type="number" id="ldYears" value="10" min="0" max="13"></div><div class="fg"><label>上限額（万/年）</label><input type="number" id="ldMax" value="21" step="1"><div class="hint">一般21万/認定35万</div></div></div>
+<div class="hint">年末残高×0.7%を所得税から控除（12月に還付）</div>
+</div>
+
+<!-- 奨学金 -->
+<div class="card">
+<h2>奨学金ローン</h2>
+<div class="r3"><div class="fg"><label>残高（万円）</label><input type="number" id="slBal" value="0"></div><div class="fg"><label>金利（%）</label><input type="number" id="slRate" value="0.5" step="0.1"></div><div class="fg"><label>残り期間（年）</label><input type="number" id="slTerm" value="0"></div></div>
+<div id="slComp" class="comp-ym"></div>
+</div>
+
+<!-- 車ローン・維持費 -->
+<div class="card">
+<h2>車ローン・維持費</h2>
+<div class="r3"><div class="fg"><label>ローン残高（万）</label><input type="number" id="clBal" value="200"></div><div class="fg"><label>金利（%）</label><input type="number" id="clRate" value="2.5" step="0.1"></div><div class="fg"><label>残り期間（年）</label><input type="number" id="clTerm" value="4"></div></div>
+<div class="fg"><label>維持費（万/月）</label><input type="number" id="carMaint" value="2.0" step="0.5"><div class="hint">ガソリン+駐車場+保険月割り+車検積立</div></div>
+<div id="clComp" class="comp-ym"></div>
+<details><summary>次回買替え予定</summary>
+<div class="r"><div class="fg"><label>買替え年月</label><input type="month" id="carNext" value="2032-04"></div><div class="fg"><label>ローン額（万円）</label><input type="number" id="carNextAmt" value="250"></div></div>
+<div class="r"><div class="fg"><label>金利（%）</label><input type="number" id="carNextRate" value="2.5" step="0.1"></div><div class="fg"><label>期間（年）</label><input type="number" id="carNextTerm" value="5"></div></div>
+</details>
+</div>
+
+<!-- 生活費 -->
+<div class="card">
+<h2>生活費（変動費）</h2>
+<div class="r3"><div class="fg"><label>食費（万/月）</label><input type="number" id="eFood" value="6" step="0.5"></div><div class="fg"><label>光熱費（万/月）</label><input type="number" id="eUtil" value="2" step="0.5"></div><div class="fg"><label>通信費（万/月）</label><input type="number" id="eComm" value="1.5" step="0.5"></div></div>
+<div class="r3"><div class="fg"><label>日用品（万/月）</label><input type="number" id="eDaily" value="1.5" step="0.5"></div><div class="fg"><label>交通費（万/月）</label><input type="number" id="eTrans" value="1" step="0.5"></div><div class="fg"><label>娯楽費（万/月）</label><input type="number" id="eEnt" value="2" step="0.5"></div></div>
+<div class="fg"><label>その他固定（万/月）</label><input type="number" id="eOther" value="1.5" step="0.5"></div>
+</div>
+
+<!-- インフレ率 -->
+<div class="card">
+<h2>インフレ率 <span class="badge">予測値</span></h2>
+<div class="r3"><div class="fg"><label>食費（%/年）</label><input type="number" id="infFood" value="3.0" step="0.1"></div><div class="fg"><label>光熱費（%/年）</label><input type="number" id="infUtil" value="2.5" step="0.1"></div><div class="fg"><label>その他生活費</label><input type="number" id="infOther" value="2.0" step="0.1"></div></div>
+<div class="r"><div class="fg"><label>教育費（%/年）</label><input type="number" id="infEdu" value="2.0" step="0.1"></div><div class="fg"><label>税・社保（%/年）</label><input type="number" id="infTax" value="0.5" step="0.1"></div></div>
+<div class="hint">日本2025年予測: 食品3%前後、総合CPI約2.5%、日銀目標2%</div>
+</div>
+
+<!-- 保険料 -->
+<div class="card">
+<h2>保険料</h2>
+<div class="r4"><div class="fg"><label>火災（万/年）</label><input type="number" id="insFire" value="2" step="0.5"></div><div class="fg"><label>地震（万/年）</label><input type="number" id="insEq" value="5" step="0.5"></div><div class="fg"><label>医療（万/月）</label><input type="number" id="insMed" value="0.5" step="0.1"></div><div class="fg"><label>生命（万/月）</label><input type="number" id="insLife" value="2" step="0.5"></div></div>
+</div>
+
+<!-- 子供 -->
+<div class="card">
+<h2>子供・教育費</h2>
+<div class="fg"><label>子供の人数</label><select id="nChild" onchange="toggleCh()"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select></div>
+<div id="ch1"><div class="st">第1子</div>
+<div class="r"><div class="fg"><label>生年月（or 出産予定）</label><input type="month" id="ch1Born" value="2025-07"></div><div class="fg"><label>出産自己負担（万）</label><input type="number" id="ch1Birth" value="10"></div></div>
+<div class="r3"><div class="fg"><label>おむつ等（万/月）</label><input type="number" id="ch1D" value="1.5" step="0.1"></div><div class="fg"><label>保育料（万/月）</label><input type="number" id="ch1Care" value="3" step="0.5"><div class="hint">3歳〜無償化</div></div><div class="fg"><label>衣服医療（万/月）</label><input type="number" id="ch1Misc" value="1" step="0.1"></div></div>
+<details><summary>教育費（年額）+ 入学時一時費用</summary>
+<div class="r4"><div class="fg"><label>小（万/年）</label><input type="number" id="ch1E" value="35"></div><div class="fg"><label>中（万/年）</label><input type="number" id="ch1M" value="54"></div><div class="fg"><label>高（万/年）</label><input type="number" id="ch1H" value="80"><div class="hint">私立想定</div></div><div class="fg"><label>大（万/年）</label><input type="number" id="ch1U" value="150"></div></div>
+<div class="r4" style="margin-top:4px"><div class="fg"><label>小入学（万）</label><input type="number" id="ch1EI" value="15"><div class="hint">ランドセル等</div></div><div class="fg"><label>中入学（万）</label><input type="number" id="ch1MI" value="25"><div class="hint">制服・部活</div></div><div class="fg"><label>高入学（万）</label><input type="number" id="ch1HI" value="40"><div class="hint">入学金・制服</div></div><div class="fg"><label>大入学（万）</label><input type="number" id="ch1UI" value="80"><div class="hint">入学金・引越</div></div></div></details></div>
+<div id="ch2" style="display:none"><div class="st">第2子</div>
+<div class="r"><div class="fg"><label>生年月</label><input type="month" id="ch2Born" value="2028-01"></div><div class="fg"><label>出産費用（万）</label><input type="number" id="ch2Birth" value="10"></div></div>
+<div class="r3"><div class="fg"><label>おむつ等</label><input type="number" id="ch2D" value="1.5" step="0.1"></div><div class="fg"><label>保育料</label><input type="number" id="ch2Care" value="2.5" step="0.5"></div><div class="fg"><label>衣服等</label><input type="number" id="ch2Misc" value="0.8" step="0.1"></div></div>
+<details><summary>教育費 + 入学費</summary><div class="r4"><div class="fg"><label>小</label><input type="number" id="ch2E" value="35"></div><div class="fg"><label>中</label><input type="number" id="ch2M" value="54"></div><div class="fg"><label>高</label><input type="number" id="ch2H" value="80"></div><div class="fg"><label>大</label><input type="number" id="ch2U" value="150"></div></div>
+<div class="r4" style="margin-top:4px"><div class="fg"><label>小入学</label><input type="number" id="ch2EI" value="15"></div><div class="fg"><label>中入学</label><input type="number" id="ch2MI" value="25"></div><div class="fg"><label>高入学</label><input type="number" id="ch2HI" value="40"></div><div class="fg"><label>大入学</label><input type="number" id="ch2UI" value="80"></div></div></details></div>
+<div id="ch3" style="display:none"><div class="st">第3子</div>
+<div class="r"><div class="fg"><label>生年月</label><input type="month" id="ch3Born" value="2030-01"></div><div class="fg"><label>出産費用</label><input type="number" id="ch3Birth" value="10"></div></div>
+<div class="r3"><div class="fg"><label>おむつ等</label><input type="number" id="ch3D" value="1.5" step="0.1"></div><div class="fg"><label>保育料</label><input type="number" id="ch3Care" value="2" step="0.5"></div><div class="fg"><label>衣服等</label><input type="number" id="ch3Misc" value="0.7" step="0.1"></div></div>
+<details><summary>教育費 + 入学費</summary><div class="r4"><div class="fg"><label>小</label><input type="number" id="ch3E" value="35"></div><div class="fg"><label>中</label><input type="number" id="ch3M" value="54"></div><div class="fg"><label>高</label><input type="number" id="ch3H" value="80"></div><div class="fg"><label>大</label><input type="number" id="ch3U" value="150"></div></div>
+<div class="r4" style="margin-top:4px"><div class="fg"><label>小入学</label><input type="number" id="ch3EI" value="15"></div><div class="fg"><label>中入学</label><input type="number" id="ch3MI" value="25"></div><div class="fg"><label>高入学</label><input type="number" id="ch3HI" value="40"></div><div class="fg"><label>大入学</label><input type="number" id="ch3UI" value="80"></div></div></details></div>
+</div>
+
+<!-- 育休 -->
+<div class="card">
+<h2>育休 <span class="badge-g">2025年新制度・複数回対応</span></h2>
+<div class="hint" style="margin-bottom:5px">子供ごとに育休を追加できます。本人・配偶者それぞれ設定。</div>
+<div id="leaveList"></div>
+<button class="filter-btn" style="width:100%;margin-top:4px;background:#f0fff4;color:#276749;border:1px dashed #9ae6b4" onclick="addLeave()">＋ 育休を追加</button>
+<label style="display:flex;align-items:center;gap:5px;font-size:0.76rem;margin-top:6px;cursor:pointer">
+<input type="checkbox" id="both14" checked style="width:15px;height:15px;accent-color:#2b6cb0">
+夫婦14日以上取得（出生後休業支援給付金→最初28日80%）</label>
+<div class="hint">社保免除+非課税で実質手取り10割相当。各育休に適用。</div>
+</div>
+
+<!-- 家の修繕 -->
+<div class="card">
+<h2>家の修繕費</h2>
+<div class="fg"><label>築年数</label><input type="number" id="houseAge" value="2" min="0"><div class="hint">修繕スケジュールを自動計算</div></div>
+<div class="r3"><div class="fg"><label>外壁（万円）</label><input type="number" id="repWall" value="150"><div class="hint">15年周期</div></div><div class="fg"><label>屋根（万円）</label><input type="number" id="repRoof" value="100"><div class="hint">20年周期</div></div><div class="fg"><label>水回り（万円）</label><input type="number" id="repWater" value="100"><div class="hint">15年周期</div></div></div>
+</div>
+
+<!-- NISA -->
+<div class="card">
+<h2>NISA・投資 <span class="badge-g">運用益非課税</span></h2>
+<div class="r3"><div class="fg"><label>現在の残高（万）</label><input type="number" id="nisaBal" value="100"></div><div class="fg"><label>積立額（万/月）</label><input type="number" id="nisaM" value="3.3" step="0.1"></div><div class="fg"><label>想定利回り（%/年）</label><input type="number" id="nisaR" value="5.0" step="0.5"></div></div>
+<div class="hint">新NISA: 年360万（つみたて120万+成長240万）、生涯上限1800万。運用益非課税。</div>
+</div>
+
+<!-- 予備費 -->
+<div class="card">
+<h2>予備費・緊急バッファ</h2>
+<div class="r"><div class="fg"><label>目標額（万円）</label><input type="number" id="bufTarget" value="200"><div class="hint">残高がこの額を下回ると警告</div></div><div class="fg"><label>毎月の予備積立（万/月）</label><input type="number" id="bufM" value="0" step="0.5"><div class="hint">0なら積立なし</div></div></div>
+</div>
+
+<!-- 親の介護 -->
+<div class="card">
+<h2>親の介護・相続</h2>
+<div class="r3"><div class="fg"><label>親の現在年齢</label><input type="number" id="parentAge" value="60"></div><div class="fg"><label>介護開始年齢</label><input type="number" id="careAge" value="80"></div><div class="fg"><label>介護費用（万/月）</label><input type="number" id="careM" value="5" step="0.5"></div></div>
+<div class="r"><div class="fg"><label>介護期間（年）</label><input type="number" id="careDur" value="5"></div><div class="fg"><label>相続見込み（万円）</label><input type="number" id="inherit" value="0"><div class="hint">介護終了後に受取</div></div></div>
+</div>
+
+<!-- ライフイベント -->
+<div class="card">
+<h2>ライフイベント（その他）</h2>
+<div id="evList"></div>
+<button class="filter-btn" style="width:100%;margin-top:3px;background:#ebf8ff;color:#2b6cb0;border:1px dashed #90cdf4" onclick="openEv()">＋ イベントを追加</button>
+<details style="margin-top:6px"><summary>よくあるイベント</summary>
+<div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:3px">
+<button class="filter-btn" onclick="addPreset('ベビー用品','2025-06',20)">ベビー用品20万</button>
+<button class="filter-btn" onclick="addPreset('車検','2026-04',10)">車検10万</button>
+<button class="filter-btn" onclick="addPreset('家電買替','2027-01',30)">家電30万</button>
+<button class="filter-btn" onclick="addPreset('七五三','2028-11',10)">七五三10万</button>
+<button class="filter-btn" onclick="addPreset('入学準備(小)','2032-03',15)">入学準備15万</button>
+<button class="filter-btn" onclick="addPreset('旅行','2026-08',20)">旅行20万</button>
+</div></details>
+</div>
+
+<button class="sim" onclick="run()">シミュレーション実行</button>
+</div>
+
+<!-- ===== RESULTS ===== -->
+<div class="results">
+<div id="alertBox"></div>
+<div class="card" id="adviceCard"><h2>改善アドバイス <span class="badge">自動分析</span></h2><div id="adviceBox"><div class="hint">シミュレーション実行後に表示されます</div></div></div>
+<div class="card"><h2>サマリー</h2><div class="sg" id="summary"><div class="si"><div class="l">実行してください</div></div></div></div>
+<div class="card" id="leaveCard" style="display:none"><h2>育休中の家計 <span class="badge-g">給付金+児童手当込み</span></h2><div id="leaveDetail"></div></div>
+<div class="card"><h2>金利上昇ストレステスト <span class="badge-r">変動金利リスク</span></h2><div id="stressResult"></div></div>
+<div class="card"><h2>口座残高 + NISA推移</h2><div class="chart-wrap"><canvas id="balChart"></canvas></div></div>
+<div class="card"><h2>月次収支グラフ</h2><div class="chart-wrap"><canvas id="cfChart"></canvas></div></div>
+<div class="card"><h2>適用可能な補助金・制度</h2><div id="subsidies"></div></div>
+<div class="card"><h2>月次キャッシュフロー詳細</h2>
+<div class="filter-row">
+<button class="filter-btn active" onclick="setFilter('all',this)">全月</button>
+<button class="filter-btn" onclick="setFilter('negative',this)">赤字月</button>
+<button class="filter-btn" onclick="setFilter('events',this)">イベント月</button>
+<button class="filter-btn" onclick="setFilter('yearly',this)">年次サマリー</button>
+</div>
+<div class="tw" style="max-height:600px;overflow-y:auto">
+<table><thead><tr><th>年月</th><th>年齢</th><th>入金</th><th>生活費</th><th>住宅費</th><th>ローン</th><th>保険</th><th>育児</th><th>その他</th><th>補助給付</th><th>収支</th><th>口座残高</th><th>NISA</th><th>メモ</th></tr></thead><tbody id="tBody"></tbody></table>
+</div></div>
+</div>
+</div>
+
+<!-- モーダル -->
+<div style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;justify-content:center;align-items:center" id="evModal">
+<div style="background:#fff;border-radius:10px;padding:14px;width:90%;max-width:340px">
+<h3 style="font-size:0.88rem;color:#2b6cb0;margin-bottom:8px">イベント追加</h3>
+<div class="fg"><label>名称</label><input type="text" id="evName" placeholder="例：車検、旅行"></div>
+<div class="r"><div class="fg"><label>年月</label><input type="month" id="evDate" value="2026-01"></div><div class="fg"><label>金額（万円）</label><input type="number" id="evAmt" value="10"></div></div>
+<div class="fg"><label>種別</label><select id="evType"><option value="out">支出</option><option value="in">収入</option></select></div>
+<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px">
+<button onclick="closeEv()" style="padding:5px 12px;border-radius:5px;border:none;background:#e2e8f0;cursor:pointer">キャンセル</button>
+<button onclick="addEv()" style="padding:5px 12px;border-radius:5px;border:none;background:#2b6cb0;color:#fff;cursor:pointer">追加</button>
+</div></div></div>
+
+<script>
+const V=id=>(parseFloat(document.getElementById(id).value)||0);
+const fmt=v=>{if(Math.abs(v)>=10000)return(v/10000).toFixed(1)+'億';return Math.round(v).toLocaleString()};
+const fm1=v=>v.toFixed(1);
+const fm0=v=>Math.round(v).toLocaleString();
+
+function calcPocket(){
+  document.getElementById('pocket1').textContent='本人お小遣い: '+fm1(V('net1')-V('contrib1'))+'万/月';
+  document.getElementById('pocket2').textContent='配偶者お小遣い: '+fm1(V('net2')-V('contrib2'))+'万/月';
+}
+
+function showCompletionDates(){
+  const sy=V('startYear'),sm=V('startMonth');
+  function comp(term,id){
+    if(term<=0){document.getElementById(id).textContent='';return;}
+    const totalM=Math.ceil(term*12);
+    const ey=sy+Math.floor((sm-1+totalM)/12);
+    const em=((sm-1+totalM)%12)+1;
+    document.getElementById(id).textContent='完済予定: '+ey+'年'+em+'月';
+  }
+  comp(V('hlTerm'),'hlComp');comp(V('slTerm'),'slComp');comp(V('clTerm'),'clComp');
+}
+
+const evts=[];
+function openEv(){document.getElementById('evModal').style.display='flex'}
+function closeEv(){document.getElementById('evModal').style.display='none'}
+function addEv(){evts.push({name:document.getElementById('evName').value||'その他',date:document.getElementById('evDate').value,amt:V('evAmt'),type:document.getElementById('evType').value});renderEvts();closeEv();}
+function addPreset(n,d,a){evts.push({name:n,date:d,amt:a,type:'out'});renderEvts();}
+function delEv(i){evts.splice(i,1);renderEvts();}
+function renderEvts(){document.getElementById('evList').innerHTML=evts.map((e,i)=>`<div style="display:flex;align-items:center;gap:4px;padding:2px 0;font-size:0.76rem;border-bottom:1px solid #f0f0f0"><span>${e.date} ${e.name}（${e.type==='in'?'+':'-'}${e.amt}万）</span><button onclick="delEv(${i})" style="background:#fed7d7;color:#c53030;border:none;border-radius:3px;padding:1px 5px;cursor:pointer;font-size:0.6rem">削除</button></div>`).join('');}
+function toggleCh(){const n=parseInt(document.getElementById('nChild').value);for(let i=1;i<=3;i++)document.getElementById('ch'+i).style.display=n>=i?'block':'none';}
+
+// Loan payment calculation (元利均等返済)
+function loanPay(bal,rateP,monthsRem){
+  if(bal<=0||monthsRem<=0)return{pay:0,int:0,prin:0};
+  const r=rateP/100/12;
+  const interest=bal*r;
+  let pay;
+  if(r===0)pay=bal/monthsRem;
+  else pay=bal*r*Math.pow(1+r,monthsRem)/(Math.pow(1+r,monthsRem)-1);
+  return{pay,int:interest,prin:pay-interest};
+}
+
+function leaveBenefit(grossM,monthIdx,both14){
+  let rate;
+  if(both14&&monthIdx===0)rate=0.80;
+  else if(monthIdx<6)rate=0.67;
+  else rate=0.50;
+  return{amount:grossM*rate,rate};
+}
+
+// ===== LEAVE MANAGEMENT =====
+const leaves=[];
+function addLeave(who,start,dur,gross){
+  leaves.push({
+    who:who||'本人',
+    start:start||'2025-07',
+    dur:dur||1,
+    gross:gross||35
+  });
+  renderLeaves();
+}
+function delLeave(i){leaves.splice(i,1);renderLeaves();}
+function renderLeaves(){
+  document.getElementById('leaveList').innerHTML=leaves.map((lv,i)=>`<div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px;margin-bottom:6px;background:#fafffe">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <span style="font-size:0.78rem;font-weight:600;color:#276749">${lv.who}の育休 #${i+1}</span>
+      <button onclick="delLeave(${i})" style="background:#fed7d7;color:#c53030;border:none;border-radius:3px;padding:2px 6px;cursor:pointer;font-size:0.62rem">削除</button>
+    </div>
+    <div class="r3">
+      <div class="fg"><label>誰</label><select onchange="leaves[${i}].who=this.value;renderLeaves()"><option value="本人"${lv.who==='本人'?' selected':''}>本人</option><option value="配偶者"${lv.who==='配偶者'?' selected':''}>配偶者</option></select></div>
+      <div class="fg"><label>開始年月</label><input type="month" value="${lv.start}" onchange="leaves[${i}].start=this.value"></div>
+      <div class="fg"><label>期間（月）</label><input type="number" value="${lv.dur}" min="0" max="24" onchange="leaves[${i}].dur=+this.value"></div>
+    </div>
+    <div class="fg"><label>育休前の月収・税引前（万円）</label><input type="number" value="${lv.gross}" step="0.5" onchange="leaves[${i}].gross=+this.value"></div>
+  </div>`).join('');
+}
+
+// ===== STATE =====
+let c1=null,c2=null;
+let allRows=[];
+let currentFilter='all';
+
+// ===== MAIN SIMULATION =====
+function run(){
+  const sy=V('startYear'),sm=V('startMonth'),months=V('simYears')*12;
+  const nChild=parseInt(document.getElementById('nChild').value);
+
+  // Ages
+  const age1=V('age1'),age2=V('age2'),retire1=V('retire1'),retire2=V('retire2');
+  const pension1=V('pension1'),pension2=V('pension2');
+
+  // Income
+  const net1=V('net1'),net2=V('net2'),c1v=V('contrib1'),c2v=V('contrib2');
+  const bonus1=V('bonus1'),bonus2=V('bonus2'),bR1=V('bonusR1')/100,bR2=V('bonusR2')/100;
+  const raise1=V('raise1'),raise2=V('raise2');
+
+  // Housing loan state
+  let hlRem=V('hlBal'),hlMonRem=Math.round(V('hlTerm')*12);
+  const hlType=document.getElementById('hlType').value;
+  const hlMaint=V('hlMaint');
+
+  // Property tax
+  const propTax=V('propTax');
+  const propTaxMonths=document.getElementById('propTaxSch').value.split(',').map(Number);
+  const infTax=V('infTax')/100;
+
+  // Loan deduction
+  let ldYearsRem=V('ldYears');const ldMax=V('ldMax');
+
+  // Student loan state
+  let slRem=V('slBal'),slMonRem=Math.round(V('slTerm')*12);
+
+  // Car loan state
+  let clRem=V('clBal'),clMonRem=Math.round(V('clTerm')*12);
+  const carMaint=V('carMaint');
+  // Next car purchase
+  const carNextDate=document.getElementById('carNext').value;
+  const carNextAmt=V('carNextAmt'),carNextRate=V('carNextRate'),carNextTerm=V('carNextTerm');
+  let carNextApplied=false;
+
+  // Living expenses
+  const eFood=V('eFood'),eUtil=V('eUtil'),eComm=V('eComm'),eDaily=V('eDaily'),eTrans=V('eTrans'),eEnt=V('eEnt'),eOther=V('eOther');
+  const infFood=V('infFood')/100,infUtil=V('infUtil')/100,infOther=V('infOther')/100;
+
+  // Insurance
+  const insFireY=V('insFire')+V('insEq'), insMedM=V('insMed'), insLifeM=V('insLife');
+
+  // Inflation for education
+  const infEdu=V('infEdu')/100;
+
+  // Children
+  const chBorn=[];
+  for(let ci=1;ci<=nChild;ci++){
+    const p=document.getElementById('ch'+ci+'Born').value.split('-');
+    chBorn.push((parseInt(p[0])-sy)*12+(parseInt(p[1])-sm));
+  }
+
+  // Leave - 複数育休対応
+  const both14=document.getElementById('both14').checked&&leaves.length>=2&&leaves.some(l=>l.who==='本人')&&leaves.some(l=>l.who==='配偶者');
+  const leaveEntries=leaves.map(lv=>{
+    const p=lv.start.split('-');
+    const startMi=(parseInt(p[0])-sy)*12+(parseInt(p[1])-sm);
+    return{who:lv.who,startMi,dur:lv.dur,gross:lv.gross};
+  });
+
+  // Home repairs
+  const houseAge=V('houseAge');
+  const repairs=[];
+  [[15,V('repWall'),'外壁塗装'],[20,V('repRoof'),'屋根修繕'],[15,V('repWater'),'水回りリフォーム']].forEach(([cycle,cost,name])=>{
+    if(cost<=0)return;
+    for(let yr=cycle;yr<=60;yr+=cycle){
+      const inYears=yr-houseAge;
+      if(inYears>0&&inYears*12<=months){
+        const m0=inYears*12;
+        repairs.push({mi:m0,cost,name});
+      }
+    }
+  });
+
+  // NISA
+  let nisaBal=V('nisaBal');
+  const nisaM=V('nisaM');
+  const nisaMonthlyR=Math.pow(1+V('nisaR')/100,1/12)-1;
+
+  // Emergency buffer
+  const bufTarget=V('bufTarget'),bufM=V('bufM');
+
+  // Parental care
+  const parentAge=V('parentAge'),careAge=V('careAge'),careM=V('careM'),careDur=V('careDur')*12;
+  const careStartMi=(careAge-parentAge)*12;
+  const inheritAmt=V('inherit');
+
+  // Simulation
+  let bal=V('jointBal');
+  allRows=[];
+  let minBal=bal,minMonth='',negCount=0;
+  let totIn=0,totOut=0,totSub=0;
+  let leaveRows=[];
+  let firstMortPay=0;
+
+  for(let mi=0;mi<months;mi++){
+    const y=sy+Math.floor((sm-1+mi)/12);
+    const m=((sm-1+mi)%12)+1;
+    const ym=y+'-'+String(m).padStart(2,'0');
+    const yearIdx=Math.floor(mi/12);
+    let notes=[];
+    const curAge1=age1+mi/12, curAge2=age2+mi/12;
+
+    // ── INCOME ──
+    // 昇給: 毎年4月に固定額UP (yearIdx回分加算)
+    const raiseAmt1=raise1*yearIdx, raiseAmt2=raise2*yearIdx;
+    const isRetired1=curAge1>=retire1, isRetired2=curAge2>=retire2;
+
+    let monthlyContrib=0;
+    // Person 1
+    if(isRetired1){
+      monthlyContrib+=pension1;
+      if(mi>0&&!allRows[mi-1]?.p1Ret)notes.push('本人退職→年金');
+    } else {
+      monthlyContrib+=c1v+raiseAmt1;
+    }
+    // Person 2
+    if(isRetired2){
+      monthlyContrib+=pension2;
+      if(mi>0&&!allRows[mi-1]?.p2Ret)notes.push('配偶者退職→年金');
+    } else {
+      monthlyContrib+=c2v+raiseAmt2;
+    }
+
+    // Bonus (June, Dec) - only if not retired
+    // ボーナスも昇給に連動（昇給額×12ヶ月分を年額に加算）
+    let bonusIn=0;
+    if(m===6||m===12){
+      // ボーナスも昇給に比例して増加（月昇給額×12=年収増→ボーナスも同比率UP想定）
+      const bRaise1=net1>0?raiseAmt1/net1:0, bRaise2=net2>0?raiseAmt2/net2:0;
+      if(!isRetired1)bonusIn+=bonus1*(1+bRaise1)/2*bR1;
+      if(!isRetired2)bonusIn+=bonus2*(1+bRaise2)/2*bR2;
+      if(bonusIn>0)notes.push('ボーナス');
+    }
+
+    // 補助金・還付金（育休給付金もここに計上）
+    let subsidyM=0;
+
+    // Leave adjustments - 複数育休対応
+    // 育休中: 給料=0 → 入金から除外し、給付金は補助還付に計上
+    let p1Leave=false,p2Leave=false;
+    let leaveRow=null;
+    // 同じ人が複数育休を持つ場合、該当するもの（1つ）を適用
+    leaveEntries.forEach(le=>{
+      const isPerson1=le.who==='本人';
+      const isOnLeave=mi>=le.startMi&&mi<le.startMi+le.dur;
+      if(!isOnLeave)return;
+      if(isPerson1&&isRetired1)return;
+      if(!isPerson1&&isRetired2)return;
+      // 同じ人が既に育休中ならスキップ（期間重複時は先のものを優先）
+      if(isPerson1&&p1Leave)return;
+      if(!isPerson1&&p2Leave)return;
+
+      const lmi=mi-le.startMi;
+      const lb=leaveBenefit(le.gross,lmi,both14);
+      const normalC=isPerson1?(c1v+raiseAmt1):(c2v+raiseAmt2);
+      monthlyContrib-=normalC;
+      const leaveC=Math.min(lb.amount,normalC);
+      subsidyM+=leaveC;
+
+      if(isPerson1){
+        p1Leave=true;
+        if(lmi===0)notes.push('本人育休開始');
+        notes.push('給付金(本人)'+fm1(lb.amount)+'万('+Math.round(lb.rate*100)+'%)');
+        leaveRow=leaveRow||{};
+        leaveRow.who='本人';leaveRow.month=ym;leaveRow.mi=lmi;leaveRow.gross=le.gross;leaveRow.benefit=lb.amount;leaveRow.rate=lb.rate;leaveRow.normalNet=net1+raiseAmt1;leaveRow.normalContrib=normalC;
+      } else {
+        p2Leave=true;
+        if(lmi===0)notes.push('配偶者育休開始');
+        notes.push('給付金(配偶者)'+fm1(lb.amount)+'万('+Math.round(lb.rate*100)+'%)');
+        leaveRow=leaveRow||{};
+        leaveRow.who2='配偶者';leaveRow.month=ym;leaveRow.mi2=lmi;leaveRow.gross2=le.gross;leaveRow.benefit2=lb.amount;leaveRow.rate2=lb.rate;leaveRow.normalNet2=net2+raiseAmt2;leaveRow.normalContrib2=normalC;
+      }
+    });
+    // Bonus cut during leave
+    if(m===6||m===12){
+      const bR1L=net1>0?raiseAmt1/net1:0, bR2L=net2>0?raiseAmt2/net2:0;
+      if(p1Leave)bonusIn-=bonus1*(1+bR1L)/2*bR1;
+      if(p2Leave)bonusIn-=bonus2*(1+bR2L)/2*bR2;
+    }
+    if(bonusIn<0)bonusIn=0;
+    const totalIn=monthlyContrib+bonusIn;
+
+    // ── EXPENSES ──
+    // Living costs with category-specific inflation
+    const livingM=(eFood*Math.pow(1+infFood,yearIdx))+(eUtil*Math.pow(1+infUtil,yearIdx))+((eComm+eDaily+eTrans+eEnt+eOther)*Math.pow(1+infOther,yearIdx));
+
+    // Housing
+    let housingM=hlMaint;
+    // Property tax
+    if(propTaxMonths.includes(m)){
+      housingM+=propTax*Math.pow(1+infTax,yearIdx)/4;
+    }
+    // Mortgage
+    let currentHlRate=V('hlRate');
+    if(hlType==='variable'){
+      if(yearIdx>=10)currentHlRate=V('rate10y');
+      else if(yearIdx>=5)currentHlRate=V('rate5y');
+      else if(yearIdx>=2)currentHlRate=V('rate2y');
+    }
+    let mortPayM=0;
+    if(hlRem>0&&hlMonRem>0){
+      const lp=loanPay(hlRem,currentHlRate,hlMonRem);
+      mortPayM=lp.pay;
+      hlRem-=lp.prin;
+      hlMonRem--;
+      if(hlMonRem===0)notes.push('住宅ローン完済');
+    }
+    housingM+=mortPayM;
+    if(mi===0)firstMortPay=mortPayM;
+
+    // Other loans
+    let loanM=0;
+    // Student loan
+    if(slRem>0&&slMonRem>0){
+      const lp=loanPay(slRem,V('slRate'),slMonRem);
+      loanM+=lp.pay;slRem-=lp.prin;slMonRem--;
+      if(slMonRem===0)notes.push('奨学金完済');
+    }
+    // Car loan
+    if(clRem>0&&clMonRem>0){
+      const lp=loanPay(clRem,V('clRate'),clMonRem);
+      loanM+=lp.pay;clRem-=lp.prin;clMonRem--;
+      if(clMonRem===0)notes.push('車ローン完済');
+    }
+    // Next car purchase
+    if(carNextDate&&!carNextApplied){
+      const [cy,cm]=carNextDate.split('-').map(Number);
+      if(y===cy&&m===cm){
+        clRem=carNextAmt;clMonRem=Math.round(carNextTerm*12);
+        carNextApplied=true;
+        notes.push('車買替(ローン'+carNextAmt+'万)');
+      }
+    }
+    loanM+=carMaint; // car maintenance always
+
+    // Insurance
+    const insM=insFireY/12+insMedM+insLifeM;
+
+    // Children
+    let childM=0;
+    for(let ci=0;ci<nChild;ci++){
+      const childAgeM=mi-chBorn[ci];
+      if(childAgeM<0)continue;
+      const childAgeY=childAgeM/12;
+      const cid=ci+1;
+      const eduInf=Math.pow(1+infEdu,yearIdx);
+      if(childAgeM===0){
+        notes.push('第'+cid+'子誕生');
+        childM+=V('ch'+cid+'Birth'); // birth cost
+      }
+      // Monthly child costs
+      if(childAgeY<3){
+        childM+=V('ch'+cid+'D')+V('ch'+cid+'Care')+V('ch'+cid+'Misc');
+      } else if(childAgeY<6){
+        childM+=V('ch'+cid+'D')*0.3+V('ch'+cid+'Misc'); // 保育無償化
+      } else if(childAgeY<7){
+        childM+=V('ch'+cid+'Misc')*0.5;
+      }
+      // Education (年額/12 = 月額) + 入学年の一時費用
+      if(childAgeY>=7&&childAgeY<13)childM+=V('ch'+cid+'E')/12*eduInf;
+      if(childAgeY>=13&&childAgeY<16)childM+=V('ch'+cid+'M')/12*eduInf;
+      if(childAgeY>=16&&childAgeY<19)childM+=V('ch'+cid+'H')/12*eduInf;
+      if(childAgeY>=19&&childAgeY<23)childM+=V('ch'+cid+'U')/12*eduInf;
+      // 入学一時費用（各入学年齢の4月に発生）
+      // 日本の学年: 7歳=小1, 13歳=中1, 16歳=高1, 19歳=大1（4月時点の年齢で判定）
+      if(m===4){
+        const ageAtApril=Math.floor(childAgeY);
+        if(ageAtApril===7){childM+=V('ch'+cid+'EI')*eduInf;notes.push('第'+cid+'子 小学校入学');}
+        if(ageAtApril===13){childM+=V('ch'+cid+'MI')*eduInf;notes.push('第'+cid+'子 中学入学');}
+        if(ageAtApril===16){childM+=V('ch'+cid+'HI')*eduInf;notes.push('第'+cid+'子 高校入学');}
+        if(ageAtApril===19){childM+=V('ch'+cid+'UI')*eduInf;notes.push('第'+cid+'子 大学入学');}
+      }
+      // 児童手当
+      if(childAgeY>=0&&childAgeY<3)subsidyM+=1.5;
+      else if(childAgeY>=3&&childAgeY<19)subsidyM+=1.0;
+    }
+
+    // Home repairs
+    let otherM=0;
+    repairs.forEach(rp=>{if(rp.mi===mi){otherM+=rp.cost;notes.push(rp.name);}});
+
+    // Parental care
+    if(mi>=careStartMi&&mi<careStartMi+careDur&&careM>0){
+      otherM+=careM;
+      if(mi===careStartMi)notes.push('介護開始');
+    }
+    // Inheritance
+    if(careStartMi+careDur===mi&&inheritAmt>0){
+      subsidyM+=inheritAmt;
+      notes.push('相続'+inheritAmt+'万');
+    }
+
+    // Events
+    evts.forEach(e=>{
+      if(e.date===ym){
+        if(e.type==='out')otherM+=e.amt;else subsidyM+=e.amt;
+        notes.push(e.name);
+      }
+    });
+
+    // Housing loan deduction (December)
+    if(m===12&&ldYearsRem>0&&hlRem>0){
+      const deduct=Math.min(hlRem*0.007,ldMax);
+      subsidyM+=deduct;
+      ldYearsRem--;
+      notes.push('ローン控除+'+fm1(deduct)+'万');
+    }
+
+    // Emergency buffer
+    otherM+=bufM;
+
+    // NISA (contribution from joint account, tracked separately)
+    const nisaContrib=nisaM;
+    nisaBal=nisaBal*(1+nisaMonthlyR)+nisaContrib;
+
+    const totalOut=livingM+housingM+loanM+insM+childM+otherM+nisaContrib;
+    const net=totalIn+subsidyM-totalOut;
+    bal+=net;
+
+    totIn+=totalIn;totOut+=totalOut;totSub+=subsidyM;
+    if(bal<minBal){minBal=bal;minMonth=ym;}
+    if(net<0)negCount++;
+
+    const row={mi,ym,y,m,age1:curAge1,age2:curAge2,totalIn:+totalIn.toFixed(2),livingM:+livingM.toFixed(2),housingM:+housingM.toFixed(2),loanM:+loanM.toFixed(2),insM:+insM.toFixed(2),childM:+childM.toFixed(2),otherM:+otherM.toFixed(2),nisaContrib:+nisaContrib.toFixed(2),subsidyM:+subsidyM.toFixed(2),net:+net.toFixed(2),bal:+bal.toFixed(2),nisaBal:+nisaBal.toFixed(2),notes:notes.join(','),p1Leave,p2Leave,p1Ret:isRetired1,p2Ret:isRetired2,mortPayM};
+    allRows.push(row);
+    if(leaveRow)leaveRows.push({...leaveRow,...row});
+  }
+
+  drawCharts();
+  showSummary(minBal,minMonth,negCount,totIn,totOut,totSub,firstMortPay);
+  showAlerts(negCount,minBal,minMonth,allRows);
+  showTable();
+  showStress();
+  showLeave(leaveRows);
+  showSubsidies();
+  showCompletionDates();
+  showAdvice(minBal,minMonth,negCount,allRows);
+}
+
+function drawCharts(){
+  const labels=allRows.map(r=>r.ym);
+  const ctx1=document.getElementById('balChart').getContext('2d');
+  if(c1)c1.destroy();
+  const bufT=V('bufTarget');
+  c1=new Chart(ctx1,{type:'line',data:{labels,datasets:[
+    {label:'口座残高',data:allRows.map(r=>r.bal),borderColor:'#4c51bf',backgroundColor:'rgba(76,81,191,0.06)',fill:true,tension:0.2,pointRadius:0,borderWidth:2},
+    {label:'NISA残高',data:allRows.map(r=>r.nisaBal),borderColor:'#38a169',backgroundColor:'rgba(56,161,105,0.06)',fill:false,tension:0.2,pointRadius:0,borderWidth:2,borderDash:[4,2]},
+    {label:'緊急バッファ目標',data:allRows.map(()=>bufT),borderColor:'#dd6b20',borderDash:[3,3],pointRadius:0,borderWidth:1},
+    {label:'0ライン',data:allRows.map(()=>0),borderColor:'#e53e3e',borderDash:[2,4],pointRadius:0,borderWidth:1},
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+fm1(c.parsed.y)+'万円'}}},scales:{y:{ticks:{callback:v=>fm1(v)+'万'}},x:{ticks:{maxTicksLimit:20,maxRotation:45},grid:{display:false}}}}});
+
+  const ctx2=document.getElementById('cfChart').getContext('2d');
+  if(c2)c2.destroy();
+  c2=new Chart(ctx2,{type:'bar',data:{labels,datasets:[
+    {label:'入金+補助',data:allRows.map(r=>r.totalIn+r.subsidyM),backgroundColor:'rgba(56,161,105,0.5)'},
+    {label:'支出合計',data:allRows.map(r=>-(r.livingM+r.housingM+r.loanM+r.insM+r.childM+r.otherM+r.nisaContrib)),backgroundColor:'rgba(229,62,62,0.4)'},
+  ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+fm1(Math.abs(c.parsed.y))+'万'}}},scales:{y:{ticks:{callback:v=>fm1(Math.abs(v))+'万'}},x:{ticks:{maxTicksLimit:20,maxRotation:45}}}}});
+}
+
+function showSummary(minBal,minMonth,negCount,totIn,totOut,totSub,firstMortPay){
+  const last=allRows[allRows.length-1];
+  const nisaGain=last.nisaBal-V('nisaBal')-V('nisaM')*allRows.length;
+  document.getElementById('summary').innerHTML=`
+    <div class="si"><div class="l">最終口座残高</div><div class="v ${last.bal<0?'neg':''}">${fm1(last.bal)}万</div></div>
+    <div class="si"><div class="l">最終NISA残高</div><div class="v pos">${fm1(last.nisaBal)}万</div></div>
+    <div class="si"><div class="l">NISA運用益</div><div class="v pos">+${fm1(nisaGain)}万</div></div>
+    <div class="si"><div class="l">最低残高</div><div class="v ${minBal<0?'neg':''}">${fm1(minBal)}万<br><span style="font-size:0.55rem">(${minMonth})</span></div></div>
+    <div class="si"><div class="l">赤字月数</div><div class="v ${negCount>0?'neg':''}">${negCount}ヶ月</div></div>
+    <div class="si"><div class="l">住宅ローン月額</div><div class="v">${fm1(firstMortPay)}万</div></div>
+    <div class="si"><div class="l">総入金</div><div class="v">${fmt(Math.round(totIn))}万</div></div>
+    <div class="si"><div class="l">総支出</div><div class="v">${fmt(Math.round(totOut))}万</div></div>
+    <div class="si"><div class="l">補助金等計</div><div class="v pos">+${fmt(Math.round(totSub))}万</div></div>`;
+}
+
+function showAlerts(negCount,minBal,minMonth,rows){
+  const el=document.getElementById('alertBox');
+  const last=rows[rows.length-1];
+  const bufTarget=V('bufTarget');
+  let html='';
+  if(last.bal<0)html+=`<div class="alert alert-d"><strong>口座残高がマイナスになります</strong><br>${minMonth}に最低 <strong>${fm1(minBal)}万円</strong>。入金増額か支出削減が必要です。</div>`;
+  else if(minBal<bufTarget)html+=`<div class="alert alert-w"><strong>残高が緊急バッファ(${fm0(bufTarget)}万)を下回る月があります</strong><br>最低: ${fm1(minBal)}万（${minMonth}）。${negCount>0?'収支赤字'+negCount+'ヶ月。':''}</div>`;
+  else if(negCount>0){
+    const worst=rows.filter(r=>r.net<0).reduce((a,b)=>a.net<b.net?a:b);
+    html+=`<div class="alert alert-w"><strong>${negCount}ヶ月で収支マイナス</strong><br>最悪月: ${worst.ym}（${fm1(worst.net)}万）${worst.notes?' ← '+worst.notes:''}。口座残高は${fm1(minBal)}万まで減少。</div>`;
+  } else html+=`<div class="alert alert-o"><strong>全月黒字です</strong><br>共同口座は安定推移。最終 ${fm1(last.bal)}万。NISA含め総資産 ${fm1(last.bal+last.nisaBal)}万。</div>`;
+
+  // Retirement alert
+  const retRow=rows.find(r=>r.notes.includes('本人退職→年金'));
+  if(retRow)html+=`<div class="alert" style="background:#ebf8ff;border:1px solid #90cdf4;color:#2b6cb0;padding:8px 12px"><strong>退職時（${retRow.ym}）</strong>: 口座残高 ${fm1(retRow.bal)}万、NISA ${fm1(retRow.nisaBal)}万。年金+口座+NISAで生活可能か要確認。</div>`;
+
+  el.innerHTML=html;
+}
+
+function setFilter(f,btn){currentFilter=f;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');showTable();}
+
+function showTable(){
+  let rows=allRows;
+  if(currentFilter==='negative')rows=rows.filter(r=>r.net<0);
+  else if(currentFilter==='events')rows=rows.filter(r=>r.notes.length>0);
+  else if(currentFilter==='yearly'){
+    const byYear={};
+    allRows.forEach(r=>{
+      if(!byYear[r.y])byYear[r.y]={y:r.y,age1:0,totalIn:0,livingM:0,housingM:0,loanM:0,insM:0,childM:0,otherM:0,nisaContrib:0,subsidyM:0,net:0,bal:0,nisaBal:0,notes:[]};
+      const yr=byYear[r.y];
+      yr.age1=Math.floor(r.age1);yr.totalIn+=r.totalIn;yr.livingM+=r.livingM;yr.housingM+=r.housingM;yr.loanM+=r.loanM;yr.insM+=r.insM;yr.childM+=r.childM;yr.otherM+=r.otherM;yr.nisaContrib+=r.nisaContrib;yr.subsidyM+=r.subsidyM;yr.net+=r.net;yr.bal=r.bal;yr.nisaBal=r.nisaBal;
+      if(r.notes)r.notes.split(',').forEach(n=>{if(n&&!yr.notes.includes(n))yr.notes.push(n);});
+    });
+    document.getElementById('tBody').innerHTML=Object.values(byYear).map(r=>{
+      const cls=r.net<0?'neg':'';
+      return `<tr class="${cls}"><td>${r.y}年</td><td>${Math.floor(r.age1)}</td><td>${fm1(r.totalIn)}</td><td>${fm1(r.livingM)}</td><td>${fm1(r.housingM)}</td><td>${fm1(r.loanM)}</td><td>${fm1(r.insM)}</td><td>${r.childM?fm1(r.childM):'-'}</td><td>${r.otherM?fm1(r.otherM):'-'}</td><td style="color:#38a169">${r.subsidyM?'+'+fm1(r.subsidyM):'-'}</td><td style="color:${r.net>=0?'#38a169':'#e53e3e'};font-weight:600">${fm1(r.net)}</td><td style="font-weight:700;color:${r.bal>=0?'#2b6cb0':'#e53e3e'}">${fm1(r.bal)}</td><td style="color:#38a169">${fm1(r.nisaBal)}</td><td style="font-size:0.58rem;max-width:70px;white-space:normal">${r.notes.join(', ')}</td></tr>`;
+    }).join('');
+    return;
+  }
+  document.getElementById('tBody').innerHTML=rows.map(r=>{
+    const cls=r.net<0?'neg':r.notes?'evt':'';
+    const yrB=r.m===1?'yr-border':'';
+    return `<tr class="${cls} ${yrB}"><td>${r.ym}</td><td>${Math.floor(r.age1)}</td><td>${fm1(r.totalIn)}</td><td>${fm1(r.livingM)}</td><td>${fm1(r.housingM)}</td><td>${fm1(r.loanM)}</td><td>${fm1(r.insM)}</td><td>${r.childM?fm1(r.childM):'-'}</td><td>${r.otherM?fm1(r.otherM):'-'}</td><td style="color:#38a169">${r.subsidyM?'+'+fm1(r.subsidyM):'-'}</td><td style="color:${r.net>=0?'#38a169':'#e53e3e'};font-weight:600">${fm1(r.net)}</td><td style="font-weight:700;color:${r.bal>=0?'#2b6cb0':'#e53e3e'}">${fm1(r.bal)}</td><td style="color:#38a169">${fm1(r.nisaBal)}</td><td style="font-size:0.58rem;max-width:70px;white-space:normal">${r.notes}</td></tr>`;
+  }).join('');
+}
+
+function showStress(){
+  const bal=V('hlBal'),term=V('hlTerm'),curRate=V('hlRate');
+  if(bal<=0)return;
+  const rates=[curRate,1.0,1.5,2.0,2.5,3.0,3.5];
+  const baseLP=loanPay(bal,curRate,Math.round(term*12));
+  const contrib=V('contrib1')+V('contrib2');
+  const living=V('eFood')+V('eUtil')+V('eComm')+V('eDaily')+V('eTrans')+V('eEnt')+V('eOther');
+  const housing=V('hlMaint')+V('propTax')/12;
+  const loans=V('carMaint');
+  const ins=V('insFire')/12+V('insEq')/12+V('insMed')+V('insLife');
+  const fixedExp=living+housing+loans+ins+V('nisaM');
+
+  document.getElementById('stressResult').innerHTML=`
+    <div class="hint" style="margin-bottom:6px">住宅ローン金利が上昇した場合の月額変化と共同口座への影響。</div>
+    <div class="stress-grid">${rates.map(r=>{
+      const lp=loanPay(bal,r,Math.round(term*12));
+      const diff=lp.pay-baseLP.pay;
+      const margin=contrib-fixedExp-lp.pay;
+      const cls=Math.abs(r-curRate)<0.01?'current':margin<0?'danger':margin<5?'warn':'';
+      return `<div class="stress-item ${cls}">
+        <div class="rate">${r.toFixed(2)}%${Math.abs(r-curRate)<0.01?' (現在)':''}</div>
+        <div class="pay">月 <strong>${fm1(lp.pay)}万</strong></div>
+        <div class="diff">${Math.abs(r-curRate)<0.01?'':diff>0?'<span style="color:#c53030">+'+fm1(diff)+'万/月</span>':'−'}</div>
+        <div style="margin-top:3px;font-size:0.7rem;color:${margin>=0?'#276749':'#c53030'}">余裕: ${fm1(margin)}万${margin<0?' (赤字)':''}</div>
+      </div>`;
+    }).join('')}</div>
+    <div class="hint" style="margin-top:6px">※余裕 = 入金(${fm1(contrib)}万) − 固定支出(${fm1(fixedExp)}万) − ローン月額。育児・イベント含まず。</div>`;
+}
+
+function showLeave(leaveRows){
+  const card=document.getElementById('leaveCard');
+  const el=document.getElementById('leaveDetail');
+  if(leaveRows.length===0){card.style.display='none';return;}
+  card.style.display='block';
+  let html='';
+  [1,2].forEach(p=>{
+    const key=p===1?'who':'who2';
+    const hasLeave=leaveRows.some(r=>r[key]);
+    if(!hasLeave)return;
+    const who=p===1?'本人':'配偶者';
+    const bKey=p===1?'benefit':'benefit2';
+    const rKey=p===1?'rate':'rate2';
+    const ncKey=p===1?'normalContrib':'normalContrib2';
+    const nnKey=p===1?'normalNet':'normalNet2';
+    const rows=leaveRows.filter(r=>r[key]);
+    if(!rows.length)return;
+    const first=rows[0];
+    const normalNet=first[nnKey]||0,normalC=first[ncKey]||0;
+    const avgBen=rows.reduce((s,r)=>(r[bKey]||0)+s,0)/rows.length;
+    const avgC=rows.reduce((s,r)=>Math.min(r[bKey]||0,r[ncKey]||0)+s,0)/rows.length;
+    html+=`<div class="leave-box"><h3>${who}の育休（${rows.length}ヶ月）</h3>
+    <div class="leave-compare">
+      <div class="lc-item"><div class="ll">通常手取り</div><div class="vv">${fm1(normalNet)}万/月</div></div>
+      <div class="lc-item g"><div class="ll">給付金(非課税)</div><div class="vv">${fm1(avgBen)}万/月</div></div>
+      <div class="lc-item ${avgC<normalC?'r':'g'}"><div class="ll">口座入金</div><div class="vv">${fm1(avgC)}万</div></div>
+    </div>
+    <div class="tw" style="max-height:200px;overflow-y:auto"><table style="font-size:0.7rem"><thead><tr><th>月</th><th>給付率</th><th>給付金</th><th>児童手当</th><th>口座入金</th><th>月収支</th><th>口座残高</th></tr></thead><tbody>`;
+    rows.forEach(r=>{
+      const ben=r[bKey]||0,nc=r[ncKey]||0;
+      const lc=Math.min(ben,nc);
+      html+=`<tr><td>${r.ym}</td><td>${((r[rKey]||0)*100).toFixed(0)}%</td><td>${fm1(ben)}万</td><td style="color:#38a169">${r.subsidyM?'+'+fm1(r.subsidyM):'-'}</td><td>${fm1(lc)}万</td><td style="color:${r.net>=0?'#38a169':'#e53e3e'};font-weight:600">${fm1(r.net)}万</td><td style="font-weight:700;color:${r.bal>=0?'#2b6cb0':'#e53e3e'}">${fm1(r.bal)}万</td></tr>`;
+    });
+    html+=`</tbody></table></div><div class="hint" style="margin-top:4px">※給付金は非課税・社保免除。80%給付は実質手取り10割相当。</div></div>`;
+  });
+  el.innerHTML=html;
+}
+
+function showSubsidies(){
+  const nChild=parseInt(document.getElementById('nChild').value);
+  const subs=[];
+  if(nChild>0){
+    subs.push({n:'児童手当',s:'ok',t:'自動反映済',a:'0〜2歳:月1.5万、3歳〜18歳:月1万',c:['所得制限撤廃(2024年10月〜)','第3子以降月3万'],u:'https://www.cfa.go.jp/policies/kokoseido/jidouteate/'});
+    subs.push({n:'出産育児一時金',s:'ok',t:'50万円',a:'1子あたり50万円（入力の出産費用は差引後想定）',c:['健康保険被保険者'],u:'https://www.mhlw.go.jp/'});
+    subs.push({n:'幼保無償化',s:'ok',t:'自動反映済',a:'3〜5歳の保育料無償',c:['全世帯対象'],u:'https://www.cfa.go.jp/policies/kokoseido/mushouka/'});
+    const b14=document.getElementById('both14').checked;
+    subs.push({n:'育児休業給付金'+(b14?'+出生後休業支援給付金':''),s:b14?'ok':'mb',t:b14?'最大給付':'条件確認',a:b14?'28日80%→180日67%→以降50%（社保免除で実質手取10割）':'67%→50%',c:b14?['夫婦14日以上取得で80%適用']:['夫婦14日以上で80%可'],u:'https://www.mhlw.go.jp/'});
+    subs.push({n:'乳幼児医療費助成',s:'mb',t:'自治体確認',a:'医療費自己負担を助成',c:['ほぼ全自治体で実施'],u:''});
+    subs.push({n:'高校就学支援金',s:'mb',t:'所得による',a:'公立:年11.88万、私立:最大39.6万',c:['世帯年収約910万未満'],u:''});
+  }
+  if(V('hlBal')>0)subs.push({n:'住宅ローン控除',s:'ok',t:'自動反映済',a:'年末残高×0.7%を所得税控除（12月還付）',c:['残'+V('ldYears')+'年間適用'],u:'https://www.nta.go.jp/'});
+  subs.push({n:'新NISA',s:'ok',t:'利用中',a:'年360万まで非課税（生涯1800万）',c:['月'+V('nisaM')+'万積立中'],u:'https://www.fsa.go.jp/policy/nisa2/'});
+  subs.push({n:'高額療養費',s:'ok',t:'全員対象',a:'医療費月額上限≒8万',c:['限度額認定証で窓口軽減'],u:''});
+  subs.push({n:'介護保険',s:'mb',t:'将来適用',a:'介護費1-3割負担',c:['65歳〜被保険者','要介護認定で適用'],u:''});
+
+  document.getElementById('subsidies').innerHTML=subs.map(s=>`<div class="subsidy-card ${s.s==='ok'?'elig':'maybe'}"><div class="sub-t">${s.n}<span class="status ${s.s==='ok'?'ok':'mb'}">${s.t}</span></div><div class="sub-a">${s.a}</div><ul class="sub-c">${s.c.map(c=>'<li>'+c+'</li>').join('')}</ul>${s.u?'<a class="sub-l" href="'+s.u+'" target="_blank">詳細 →</a>':''}</div>`).join('');
+}
+
+function showAdvice(minBal,minMonth,negCount,rows){
+  const el=document.getElementById('adviceBox');
+  const last=rows[rows.length-1];
+  const bufTarget=V('bufTarget');
+  const advices=[];
+
+  // ── 支出構造分析 ──
+  const totalMonths=rows.length;
+  const avgLiving=rows.reduce((s,r)=>s+r.livingM,0)/totalMonths;
+  const avgHousing=rows.reduce((s,r)=>s+r.housingM,0)/totalMonths;
+  const avgLoan=rows.reduce((s,r)=>s+r.loanM,0)/totalMonths;
+  const avgIns=rows.reduce((s,r)=>s+r.insM,0)/totalMonths;
+  const avgChild=rows.reduce((s,r)=>s+r.childM,0)/totalMonths;
+  const avgNisa=rows.reduce((s,r)=>s+r.nisaContrib,0)/totalMonths;
+  const avgIn=rows.reduce((s,r)=>s+r.totalIn,0)/totalMonths;
+  const avgTotal=avgLiving+avgHousing+avgLoan+avgIns+avgChild+avgNisa;
+
+  // 支出内訳の割合
+  const breakdown=[
+    {name:'食費',val:V('eFood'),key:'eFood',monthly:true,category:'living'},
+    {name:'光熱費',val:V('eUtil'),key:'eUtil',monthly:true,category:'living'},
+    {name:'通信費',val:V('eComm'),key:'eComm',monthly:true,category:'living'},
+    {name:'日用品',val:V('eDaily'),key:'eDaily',monthly:true,category:'living'},
+    {name:'交通費',val:V('eTrans'),key:'eTrans',monthly:true,category:'living'},
+    {name:'娯楽費',val:V('eEnt'),key:'eEnt',monthly:true,category:'living'},
+    {name:'その他',val:V('eOther'),key:'eOther',monthly:true,category:'living'},
+    {name:'車維持費',val:V('carMaint'),key:'carMaint',monthly:true,category:'car'},
+    {name:'医療保険',val:V('insMed'),key:'insMed',monthly:true,category:'ins'},
+    {name:'生命保険',val:V('insLife'),key:'insLife',monthly:true,category:'ins'},
+    {name:'NISA積立',val:V('nisaM'),key:'nisaM',monthly:true,category:'nisa'},
+  ];
+
+  // ── 状況判定 ──
+  const isDeficit=minBal<0;
+  const isBelowBuf=minBal<bufTarget;
+  const deficit=isDeficit?Math.abs(minBal):0;
+  const shortfall=isBelowBuf?bufTarget-minBal:0;
+
+  // 最悪期間の分析
+  const worstRows=rows.filter(r=>r.net<0).sort((a,b)=>a.net-b.net);
+  const worstMonth=worstRows.length>0?worstRows[0]:null;
+
+  // ── アドバイス生成 ──
+
+  if(isDeficit){
+    // マイナスになる場合：具体的にいくら削ればいいか
+    const needPerMonth=Math.ceil(deficit/totalMonths*10)/10+0.5;
+    advices.push({
+      priority:'high',title:'口座がマイナスになります',
+      body:`${minMonth}に残高が<strong>${fm1(minBal)}万円</strong>まで落ちます。月あたり<strong>${fm1(needPerMonth)}万円</strong>の改善（収入増 or 支出減）が必要です。`,
+      effect:null
+    });
+  }
+
+  if(isBelowBuf&&!isDeficit){
+    advices.push({
+      priority:'med',title:'緊急バッファを下回る月があります',
+      body:`目標${fm0(bufTarget)}万に対し、${minMonth}に<strong>${fm1(minBal)}万円</strong>まで減少。月<strong>${fm1(Math.ceil(shortfall/totalMonths*10)/10+0.3)}万円</strong>改善すると安心です。`,
+      effect:null
+    });
+  }
+
+  // 支出割合が高い項目を指摘
+  const livingRatio=avgLiving/avgIn*100;
+  if(livingRatio>60){
+    advices.push({
+      priority:'high',title:'生活費が入金の'+Math.round(livingRatio)+'%を占めています',
+      body:'一般的な目安は50〜60%。以下の項目で削減余地がないか検討してください。',
+      effect:null
+    });
+  }
+
+  // 具体的な節約提案（金額大きい順にソート）
+  const sortedExp=breakdown.filter(b=>b.val>0).sort((a,b)=>b.val-a.val);
+  const suggestions=[];
+
+  sortedExp.forEach(item=>{
+    let suggest=null;
+    if(item.name==='食費'&&item.val>=6){
+      const cut=Math.round((item.val*0.15)*10)/10;
+      suggest={name:item.name,current:item.val,cut,tip:'まとめ買い・自炊増・ふるさと納税活用で約15%削減可能',impact:cut*12};
+    } else if(item.name==='通信費'&&item.val>=1.5){
+      const cut=Math.round((item.val-0.5)*10)/10;
+      suggest={name:item.name,current:item.val,cut:Math.min(cut,1.0),tip:'格安SIM乗換えで月0.5〜1.0万削減可能',impact:Math.min(cut,1.0)*12};
+    } else if(item.name==='生命保険'&&item.val>=2){
+      const cut=Math.round(item.val*0.3*10)/10;
+      suggest={name:item.name,current:item.val,cut,tip:'掛け捨てへの見直し・不要な特約の解約で約30%削減可能',impact:cut*12};
+    } else if(item.name==='娯楽費'&&item.val>=2){
+      const cut=Math.round(item.val*0.3*10)/10;
+      suggest={name:item.name,current:item.val,cut,tip:'サブスク見直し・無料レジャー活用で約30%削減',impact:cut*12};
+    } else if(item.name==='車維持費'&&item.val>=2){
+      const cut=Math.round(item.val*0.2*10)/10;
+      suggest={name:item.name,current:item.val,cut,tip:'保険見直し・エコ運転・駐車場交渉で約20%削減可能',impact:cut*12};
+    } else if(item.name==='光熱費'&&item.val>=2){
+      const cut=Math.round(item.val*0.15*10)/10;
+      suggest={name:item.name,current:item.val,cut,tip:'電力会社切替・省エネ家電・断熱対策で約15%削減',impact:cut*12};
+    } else if(item.name==='医療保険'&&item.val>=0.5){
+      suggest={name:item.name,current:item.val,cut:item.val,tip:'高額療養費制度があるため、貯蓄で備えれば解約検討可。年'+fm1(item.val*12)+'万浮く',impact:item.val*12};
+    }
+    if(suggest)suggestions.push(suggest);
+  });
+
+  // 効果の大きい順に並べ替え
+  suggestions.sort((a,b)=>b.impact-a.impact);
+  const totalSavable=suggestions.reduce((s,sg)=>s+sg.cut,0);
+
+  if(suggestions.length>0){
+    const topN=suggestions.slice(0,5);
+    let sugHtml='<div style="margin-top:6px">';
+    topN.forEach(sg=>{
+      const pct=Math.round(sg.cut/sg.current*100);
+      const barColor=pct>=30?'#e53e3e':pct>=15?'#dd6b20':'#38a169';
+      sugHtml+=`<div style="margin-bottom:8px;padding:6px 8px;background:#f7fafc;border-radius:6px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-weight:600;font-size:0.78rem">${sg.name}</span>
+          <span style="font-size:0.74rem">${fm1(sg.current)}万 → <strong style="color:#38a169">${fm1(sg.current-sg.cut)}万/月</strong>（-${fm1(sg.cut)}万）</span>
+        </div>
+        <div class="adv-bar"><div class="adv-bar-fill" style="width:${100-pct}%;background:${barColor}"></div></div>
+        <div style="font-size:0.66rem;color:#718096;margin-top:2px">${sg.tip}</div>
+      </div>`;
+    });
+    sugHtml+='</div>';
+
+    advices.push({
+      priority:isDeficit?'high':isBelowBuf?'med':'low',
+      title:'節約ポイント（合計 -'+fm1(totalSavable)+'万/月 = 年'+fm1(totalSavable*12)+'万削減可能）',
+      body:sugHtml,
+      effect:'全て実行すると最低残高が<strong>'+fm1(minBal+totalSavable*totalMonths)+'万</strong>程度まで改善（概算）'
+    });
+  }
+
+  // 収入面のアドバイス
+  const contrib1=V('contrib1'),contrib2=V('contrib2'),net1v=V('net1'),net2v=V('net2');
+  const pocketRate1=(net1v-contrib1)/net1v*100;
+  const pocketRate2=(net2v-contrib2)/net2v*100;
+
+  if(pocketRate1>25||pocketRate2>25){
+    const who=pocketRate1>pocketRate2?'本人':'配偶者';
+    const pct=Math.max(pocketRate1,pocketRate2);
+    const extra=Math.round((pct-20)/100*(who==='本人'?net1v:net2v)*10)/10;
+    advices.push({
+      priority:'med',title:who+'のお小遣い比率が'+Math.round(pct)+'%',
+      body:`手取りの20%が一般的な目安です。口座入金を月<strong>+${fm1(extra)}万</strong>増やすと年<strong>${fm1(extra*12)}万</strong>の余裕が生まれます。`,
+      effect:null
+    });
+  }
+
+  // NISA活用のアドバイス
+  if(V('nisaM')<=0&&last.bal>300){
+    advices.push({
+      priority:'low',title:'NISA未活用：余裕資金を運用に',
+      body:'口座残高に余裕があります。月3万のNISA積立で、年利5%なら<strong>20年後に約1,233万</strong>（元本720万+運用益513万）になります。',
+      effect:null
+    });
+  } else if(V('nisaM')>0&&isDeficit){
+    advices.push({
+      priority:'med',title:'NISA積立の一時減額を検討',
+      body:`現在月${fm1(V('nisaM'))}万の積立。口座がマイナスになるため、<strong>赤字期間だけ積立を減額</strong>するのも選択肢です。減額分を家計に回すと月${fm1(V('nisaM'))}万改善。`,
+      effect:null
+    });
+  }
+
+  // 住宅ローンの借換え
+  if(V('hlBal')>1000&&V('hlRate')>=1.0){
+    const curPay=loanPay(V('hlBal'),V('hlRate'),Math.round(V('hlTerm')*12));
+    const newPay=loanPay(V('hlBal'),V('hlRate')-0.3,Math.round(V('hlTerm')*12));
+    const diff=curPay.pay-newPay.pay;
+    if(diff>0.3){
+      advices.push({
+        priority:'low',title:'住宅ローン借換え検討（金利-0.3%の場合）',
+        body:`月額 ${fm1(curPay.pay)}万 → <strong>${fm1(newPay.pay)}万</strong>（<strong>-${fm1(diff)}万/月</strong>）。手数料（30〜80万程度）を考慮しても${Math.round(diff*12)}万/年以上削減なら検討価値あり。`,
+        effect:null
+      });
+    }
+  }
+
+  // 危険な時期の警告
+  if(worstMonth){
+    const wNotes=worstMonth.notes||'';
+    advices.push({
+      priority:worstMonth.net<-10?'high':'med',
+      title:'最も厳しい月: '+worstMonth.ym+'（'+fm1(worstMonth.net)+'万円）',
+      body:`${wNotes?'<strong>'+wNotes+'</strong>が重なる月。':''}この月の乗り越え方：①ボーナス月に合わせてイベントを調整 ②事前に予備費を積立 ③大型支出の分割払い検討。`,
+      effect:null
+    });
+  }
+
+  // 全月黒字の場合のポジティブアドバイス
+  if(!isDeficit&&!isBelowBuf&&negCount===0){
+    advices.push({
+      priority:'low',title:'家計は安定しています',
+      body:`全月黒字で推移。最終残高<strong>${fm1(last.bal)}万</strong>+NISA<strong>${fm1(last.nisaBal)}万</strong>=総資産<strong>${fm1(last.bal+last.nisaBal)}万</strong>。余裕があればNISA増額（月+1万で20年後+約400万）や繰上返済を検討してみてください。`,
+      effect:null
+    });
+  }
+
+  // ── HTML出力 ──
+  if(advices.length===0){
+    el.innerHTML='<div class="hint">特に問題ありません。</div>';
+    return;
+  }
+
+  const prioOrder={high:0,med:1,low:2};
+  advices.sort((a,b)=>prioOrder[a.priority]-prioOrder[b.priority]);
+
+  el.innerHTML=advices.map(a=>{
+    const tagLabel={high:'重要',med:'推奨',low:'参考'};
+    const tagCls={high:'h',med:'m',low:'l'};
+    return `<div class="adv-item ${a.priority}">
+      <div class="adv-title"><span class="adv-tag ${tagCls[a.priority]}">${tagLabel[a.priority]}</span>${a.title}</div>
+      <div class="adv-body">${a.body}</div>
+      ${a.effect?'<div class="adv-effect">'+a.effect+'</div>':''}
+    </div>`;
+  }).join('');
+}
+
+// INIT - デフォルトで第1子の育休を追加
+addLeave('本人','2025-07',1,35);
+addLeave('配偶者','2025-07',12,28);
+calcPocket();toggleCh();showCompletionDates();run();
+</script>
+</body>
+</html>
